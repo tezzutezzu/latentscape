@@ -1,0 +1,1988 @@
+/* ============================================================
+   DESIGN TOKENS
+   Utilitarian + accessible first, light theme, one vivid accent.
+   ============================================================ */
+:root {
+  /* Flat palette: white surfaces, black ink, grey hairlines. Separation comes
+     from 1px rules and fill changes — never from radius, shadow or blur. */
+  /* 3D viewport clear colour. js/scene.js reads this at startup; the page
+     background follows it so the canvas never flashes a different colour. */
+  --scene-bg: #ffffff;
+  --bg: var(--scene-bg);
+  --bg-panel: #ffffff;
+  --bg-panel-alt: #f5f5f5;
+  --bg-elev: #ffffff;
+  --bg-hover: #f5f5f5;
+  --bg-fill: #f5f5f5;
+
+  --border: #d6d6d6;
+  --border-interactive: #000000;
+
+  /* Monochrome chrome, so the accent is ink. js/trails.js reads this token for
+     the selection ring, which is the same black frame the panels use. */
+  --accent: #000000;
+  --accent-press: #000000;
+  --danger: #d92d4b;
+
+  /* Square by definition: the tokens remain so components keep naming a
+     radius, and an installation theme can reintroduce one. */
+  --radius: 0;
+  --radius-sm: 0;
+
+  /* No elevation anywhere: cards are separated by their hairline only. */
+  --shadow-soft: none;
+  --shadow-glow: none;
+  --shadow-black: none;
+
+  /* The trails panel floats over the canvas; panels can avoid its footprint
+     without changing the renderer's viewport. */
+  --trails-panel-w: 200px;
+
+  /* One edge for the trails column and the command bar under it: same inset,
+     same width, so the two read as a single right-hand stack. */
+  --trails-inset: 16px;
+
+  /* The command bar is one row of 36px chips; the column stops above it with
+     `--trails-bottom`, leaving the gap between them. */
+  --command-h: 36px;
+  --command-gap: 8px;
+  --trails-bottom: calc(var(--trails-inset) + var(--command-h) + var(--command-gap));
+
+  /* Top band shared by the settings card and the trails column: one top edge
+     and one height, so the two read as a single header row. 74px is the card's
+     own content height (12px padding + 12px caption + 36px control + 12px
+     padding + 2px borders). */
+  --panel-top: 16px;
+  --panel-h: 74px;
+
+  /* Width of the info card that follows the selection. Wide enough for the
+     paragraph the card now leads with: at 320px a catalogue description ran to
+     ~30 characters a line. */
+  --info-w: 360px;
+
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  /* Commands, embeddings and numeric formula fields: one stack everywhere, so
+     the monospace surfaces read as one family. */
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+
+  /* Scale tuned for a kiosk: read from a distance, not from a desk. */
+  --fs-xl: 1.5625rem; /* 25px */
+  --fs-lg: 2.25rem;   /* 36px */
+  --fs-md: 1.5rem;    /* 24px */
+  /* Panel, dialog and card headings: one step, so every titled surface in the
+     viewer opens at the same size. */
+  --fs-title: 1.25rem;/* 20px */
+  --fs-base: 1.075rem;/* 17.2px */
+  --fs-sm: 0.75rem;   /* 12px */
+  --fs-xs: 0.7rem;    /* 11.2px */
+
+  /* Uppercase micro-labels (panel labels, search categories, dialog headers).
+     One role, so one size and one tracking, rather than three near-misses. */
+  --fs-label: var(--fs-xs);
+  --tracking-label: 0.08em;
+
+  /* Glyph-only controls, in two steps: the ✕/⌄ chips and the icon cluster.
+     Same glyph, same size — a magnifier or a cross must not change size
+     depending on which panel it landed in. */
+  --fs-icon: 1rem;     /* 16px */
+  --fs-icon-sm: 0.8rem;/* 12.8px */
+
+  --lh-body: 1.55;
+  --lh-heading: 1.2;
+
+  /* Snappy, tactile motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 0.18s;
+}
+
+/* ============================================================
+   BASE
+   ============================================================ */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  overflow: hidden;
+  background-color: var(--bg);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  /* Ink, not paper: these are the light-theme text tokens. */
+  --text: #000000;
+  --text-dim: #000000;
+  --text-muted: #a3a3a3;
+  --text-faint: #d6d6d6;
+}
+
+/* The renderer fills the window, so every framing is centred in the window
+   rather than in the strip left of the panels. The panels float over it: the
+   settings card and the grid's decade rail on the left, the trails panel on
+   the right — they are overlays, not layout. */
+#canvas-container {
+  position: absolute;
+  inset: 0;
+}
+
+/* The Cartesian's axis names. The viewer positions them every frame (js/scene.js)
+   at the ends of each axis, so they follow a pan and a zoom. */
+#axis-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.axis-label {
+  position: absolute;
+  padding: 1px 5px;
+  background: var(--scene-bg);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  user-select: none;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+
+.axis-label.is-visible {
+  opacity: 1;
+}
+
+/* The tint of the panel's own axis chips (css .axis-x / .axis-y), laid over the
+   viewport colour so a label stays legible on top of the pictures. */
+.axis-label.axis-x {
+  color: #0369a1;
+  background: linear-gradient(rgba(3, 105, 161, 0.12), rgba(3, 105, 161, 0.12)),
+    var(--scene-bg);
+}
+
+.axis-label.axis-y {
+  color: #15803d;
+  background: linear-gradient(rgba(21, 128, 61, 0.12), rgba(21, 128, 61, 0.12)),
+    var(--scene-bg);
+}
+
+/* Shift + drag pans (OrbitControls' modifier); the cursor says so as soon as
+   the key is down, before the drag starts, and closes the hand while pressed. */
+body.is-shift-pan #canvas-container canvas {
+  cursor: grab;
+}
+
+body.is-shift-pan #canvas-container canvas:active {
+  cursor: grabbing;
+}
+
+h1,
+h2,
+h3,
+.panel-title,
+.help-title {
+  line-height: var(--lh-heading);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0 0 8px 0;
+  font-size: var(--fs-title);
+  font-weight: 400;
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   SETTINGS CARD (pinned to the left edge, always visible)
+   ============================================================ */
+/* The settings card. */
+#ui-panel {
+  position: absolute;
+  top: var(--panel-top);
+  left: 16px;
+  /* One row: the model select and the view buttons sit side by side, and the
+     Parallax editor expands underneath when it is open. */
+  width: auto;
+  /* Keep the card inside the viewport. */
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 40px);
+  /* Same height as the trails column at rest. */
+  min-height: var(--panel-h);
+  overflow-y: auto;
+  z-index: 30;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* White panel on a white page: the hairline is the only edge. */
+  background: var(--bg-panel);
+  border: none;
+  box-shadow: none;
+}
+
+#ui-panel-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+/* The dropdown's caption. Small and quiet: it names the control, it is not a
+   section heading. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.field-label {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+
+#ui-panel::-webkit-scrollbar,
+#info-panel::-webkit-scrollbar {
+  width: 3px;
+}
+#ui-panel::-webkit-scrollbar-track,
+#info-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+#ui-panel::-webkit-scrollbar-thumb,
+#info-panel::-webkit-scrollbar-thumb {
+  background: #a3a3a3;
+  border-radius: 0;
+}
+
+/* 3D on/off switch: a squared track with a solid cursor, so it reads as a
+   print control rather than as an iOS toggle. */
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.switch input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch-track {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  flex: none;
+  border-radius: 0;
+  border: 1px solid var(--text);
+  background: var(--bg-panel);
+  transition: background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  background: var(--text);
+  transition: transform var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.switch:hover .switch-track {
+  border-color: var(--text);
+  background: var(--bg-hover);
+}
+
+.switch input:checked + .switch-track {
+  background: var(--text);
+  border-color: var(--text);
+  box-shadow: none;
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(16px);
+  background: var(--bg-panel);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* The sheet has no depth to switch on, so the switch is hidden there
+   (syncViewUI in js/ui.js). */
+.switch.hidden {
+  display: none;
+}
+
+#model-select {
+  width: auto;
+  min-width: 128px;
+  margin: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+#model-select:hover,
+#model-select:focus {
+  border-color: var(--text);
+  background: var(--bg-hover);
+  box-shadow: none;
+}
+
+/* Square ink-on-paper command. Solid black is reserved for the one primary
+   action in a panel; this is the bordered default. */
+button {
+  flex: 1;
+  white-space: nowrap;
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--text);
+  padding: 8px 12px;
+  border-radius: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transition: background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--text);
+}
+
+button:active:not(:disabled) {
+  background: var(--bg-fill);
+}
+
+button.active {
+  background: var(--text);
+  color: var(--bg-panel);
+  border-color: var(--text);
+  box-shadow: none;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   SEARCH
+   ============================================================ */
+#spotlight-modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  /* Never block the scene: clicks fall through to the images behind. */
+  pointer-events: none;
+}
+
+#spotlight-modal.hidden {
+  display: none;
+}
+
+#spotlight-backdrop {
+  position: absolute;
+  inset: 0;
+  /* Deliberately empty: the scene behind the spotlight must stay at full
+     opacity, including the image the user selects while the box is open (it
+     lands dead centre, exactly where a veil would be strongest). The box
+     carries its own opaque background, so nothing here is needed for
+     legibility. */
+  pointer-events: none;
+}
+
+#spotlight-box {
+  position: relative;
+  width: 620px;
+  max-width: 90vw;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border: 1px solid var(--text);
+  border-radius: 0;
+  box-shadow: none;
+  /* The box itself stays fully interactive. */
+  pointer-events: auto;
+}
+
+#spotlight-drag-handle {
+  /* Title left, grip dead centre, close button right. The grip is the visual
+     cue that the bar drags; it has to sit in the middle whatever the width of
+     the two labels, hence three columns rather than space-between. */
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 12px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+#spotlight-drag-handle.dragging {
+  cursor: grabbing;
+}
+
+.spotlight-drag-grip {
+  justify-self: center;
+  font-size: var(--fs-icon);
+  letter-spacing: 0;
+  opacity: 0.6;
+}
+
+#spotlight-drag-handle .close-btn {
+  justify-self: end;
+  cursor: pointer;
+}
+
+#spotlight-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 12px;
+}
+
+.spotlight-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  opacity: 1;
+  color: var(--text);
+  pointer-events: none;
+}
+
+#search-input {
+  width: 100%;
+  padding: 10px 44px 10px 38px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 400;
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+#search-input::placeholder {
+  color: var(--text-muted);
+}
+
+#search-input:focus {
+  border-color: var(--text);
+  box-shadow: none;
+  background: var(--bg-panel);
+}
+
+#search-shortcut {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--text-muted);
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 0;
+  border: 1px solid var(--border);
+  pointer-events: none;
+  font-weight: 500;
+}
+
+#search-loading {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+}
+
+.spinner-small {
+  width: 16px;
+  height: 16px;
+  background: conic-gradient(from 0deg, transparent 30%, var(--text));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -1px;
+  right: -1px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  max-height: 360px;
+  overflow-y: auto;
+  z-index: 30;
+  box-shadow: none;
+  scrollbar-width: thin;
+  scrollbar-color: #a3a3a3 transparent;
+  display: none;
+}
+
+#search-results::-webkit-scrollbar {
+  width: 4px;
+}
+#search-results::-webkit-scrollbar-track {
+  background: transparent;
+}
+#search-results::-webkit-scrollbar-thumb {
+  background: #a3a3a3;
+  border-radius: 0;
+}
+
+#search-results-list {
+  padding: 0;
+}
+
+.search-result-item {
+  position: relative;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: background var(--t-fast) var(--ease);
+  border-bottom: 1px solid var(--border);
+}
+
+.search-result-item:hover,
+.search-result-item.selected {
+  background: var(--bg-hover);
+}
+
+/* The match is marked by the same 2px ink bar the trail rows use. */
+.search-result-item.selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text);
+}
+
+.search-result-item .result-info {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.search-result-item .result-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-result-item .result-caption {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  max-width: 65ch;
+}
+
+.search-result-item .result-caption .highlight {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.search-result-item .result-score {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-suggestions {
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-suggestion {
+  padding: 4px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.search-suggestion:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-panel);
+}
+
+.search-empty {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  max-width: 65ch;
+  margin: 0 auto;
+}
+
+.search-empty .icon {
+  font-size: var(--fs-xl);
+  margin-bottom: 8px;
+  opacity: 0.5;
+}
+
+.search-category {
+  padding: 8px 12px 4px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+#search-stats {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  text-align: center;
+  display: none;
+}
+
+/* ============================================================
+   ON-SCREEN KEYBOARD (installation without a physical keyboard)
+   ============================================================ */
+/* It lives inside the spotlight box, so it appears with the search and travels
+   with the box when that is dragged. Everything that changes the search layout
+   is scoped to `.has-keyboard`, which js/search.js only sets when
+   IS_TOUCHSCREEN_ONLY (`?touch=1`) is on: with it off, the search keeps its
+   dropdown-under-the-box behaviour untouched. */
+#virtual-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: none;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--border);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+#virtual-keyboard[hidden] {
+  display: none;
+}
+
+/* The box carries the keys now, so it may use more of the viewport. */
+#spotlight-box.has-keyboard {
+  width: min(620px, calc(100vw - 16px));
+  max-height: 92vh;
+}
+
+/* On the kiosk the panel is for typing, not for reading a list: the matches
+   are already legible in the scene, where everything else dims. The list is
+   hidden with !important because search.js drives its visibility with an
+   inline style. */
+#spotlight-box.has-keyboard #search-results {
+  display: none !important;
+}
+
+/* The shortcut badge says how to open the box with a physical keyboard, which
+   this installation has none of. */
+#spotlight-box.has-keyboard #search-shortcut {
+  display: none;
+}
+
+.vk-row {
+  display: flex;
+  gap: 5px;
+}
+
+.vk-row button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 2px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vk-row button:active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-panel);
+}
+
+.vk-row .vk-space {
+  flex: 5 1 0;
+  font-size: var(--fs-base);
+  font-weight: 400;
+}
+
+.vk-row .vk-wide {
+  flex: 2 1 0;
+  font-size: var(--fs-md);
+}
+
+@media (max-width: 480px) {
+  #virtual-keyboard {
+    gap: 4px;
+    padding: 6px 8px 10px;
+  }
+
+  .vk-row {
+    gap: 4px;
+  }
+
+  .vk-row button {
+    min-height: 38px;
+    font-size: var(--fs-base);
+    border-radius: 0;
+  }
+}
+
+@media (max-height: 620px) {
+  .vk-row button {
+    min-height: 34px;
+  }
+}
+
+/* ============================================================
+   INFO CARD (follows the current selection)
+   ============================================================ */
+/* The card is the reference's cartiglio: ink ground, white type, one white
+   hairline rule under the heading. It is placed beside the selected image on
+   every frame by `layoutInfoPanel()` in js/camera.js, so it reads as metadata
+   for the picture rather than as a fixed corner panel; the top/left here are
+   only the fallback before the first placement. Its height is capped at 400px
+   and at a third of the window, so the metadata never becomes a full-height
+   column beside the picture: what does not fit scrolls. Local tokens invert
+   the text scale so the metadata children keep using the shared names. */
+#info-panel {
+  --info-bg: #000000;
+  --text: #ffffff;
+  --text-dim: #ffffff;
+  --text-muted: #a3a3a3;
+  --text-faint: #d6d6d6;
+  position: absolute;
+  top: 70px;
+  left: 20px;
+  width: min(var(--info-w), calc(100vw - 40px));
+  /* Cap rather than fix the height: rich records fill the card and scroll,
+     sparse ones stay compact instead of ending in an empty ink block. */
+  max-height: min(600px, 50vh);
+  overflow-y: auto;
+  z-index: 25;
+  padding: 12px;
+  display: none;
+  text-align: left;
+  background: var(--info-bg);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #ffffff;
+}
+
+/* Typography ladder of the card: one heading, then a stack of labelled
+   blocks. The hierarchy is carried by scale and colour rather than by weight —
+   an uppercase micro-label and a full-strength value, with a single rule under
+   the heading. Labels are deliberately quieter than the values: the label is
+   navigation, the value is the content. */
+#info-panel .info-title {
+  /* The heading stays put while the description scrolls: the card is tall, and
+     what you are reading is only useful next to what it is. Negative top margin
+     and matching padding make the stuck state sit flush with the card edge
+     instead of leaving a strip of scrolling text above it. The right padding
+     keeps the text clear of the ✕ while the ink ground still spans the full
+     width, so no text shows through beside the stuck heading. */
+  position: sticky;
+  top: -12px;
+  z-index: 2;
+  margin: -12px 0 0;
+  /* The rule under the heading is the card's only divider: it marks where the
+     scrolled content passes beneath the stuck title. */
+  padding: 12px 38px 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--info-bg);
+  color: #ffffff;
+  font-size: var(--fs-title);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* The rule under the heading is the card's only divider: blocks are separated
+   by spacing alone, so the cartiglio reads as one continuous column. */
+#info-panel .info-block {
+  margin-top: 12px;
+}
+
+#info-panel .info-label {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-label);
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+#info-panel .info-value {
+  margin: 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+/* The archive's own description: one paragraph, at full strength. */
+#info-panel .info-prose {
+  color: #ffffff;
+  line-height: 1.45;
+}
+
+/* The archive tags and the AI tags read as a set of chips rather than one
+   comma-joined sentence: the archive files several unrelated terms per image,
+   and a list makes them scannable (and the year, which used to hide in here,
+   lives in its own Date row). */
+#info-panel .info-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#info-panel .chip {
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0;
+  background: transparent;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* ============================================================
+   ARROW PAD (touch installation)
+   ============================================================ */
+/* The arrow keys as buttons. It floats over the canvas, clear of the bottom
+   edge, and is only visible while an image is selected. */
+#arrow-pad {
+  --arrow-size: 54px;
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, var(--arrow-size));
+  grid-template-rows: repeat(2, var(--arrow-size));
+  gap: 6px;
+  z-index: 22;
+  /* visibility (not just opacity) so the buttons cannot be tabbed into while
+     the pad is hidden. */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease),
+    visibility var(--t-fast) var(--ease),
+    bottom var(--t-fast) var(--ease);
+}
+
+#arrow-pad.visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* `display: grid` above outranks the UA's [hidden] rule, and with
+   IS_TOUCHSCREEN_ONLY off the pad is hidden outright, not just faded. */
+#arrow-pad[hidden] {
+  display: none;
+}
+
+#arrow-pad .arrow-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
+  padding: 0;
+  border: 1px solid var(--text);
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 400;
+  line-height: 1;
+  box-shadow: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#arrow-pad .arrow-btn:active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-panel);
+}
+
+#arrow-pad .up {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+#arrow-pad .left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+#arrow-pad .down {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+#arrow-pad .right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+@media (max-width: 640px) {
+  /* The arrow pad shares the lower edge with the overview button, and steps
+     above it so the two never stack on the same spot. */
+  #arrow-pad {
+    --arrow-size: 48px;
+    left: 12px;
+    bottom: calc(16px + 48px + 8px);
+  }
+}
+
+/* ============================================================
+   OVERVIEW BUTTON
+   ============================================================ */
+/* Pull back to the whole archive, keeping the direction you are looking from.
+   It shares the arrow pad's corner and height, and — like the pad — exists only
+   while an image is selected (js/overview.js). `visibility` (not just opacity)
+   so it cannot be tabbed into while hidden. */
+#overview-btn {
+  --overview-size: 54px;
+  --overview-left: 20px;
+  --overview-bottom: 20px;
+  position: absolute;
+  left: var(--overview-left);
+  bottom: var(--overview-bottom);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--overview-size);
+  height: var(--overview-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--text);
+  color: var(--bg-panel);
+  box-shadow: none;
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    left var(--t-fast) var(--ease),
+    bottom var(--t-fast) var(--ease),
+    opacity var(--t-fast) var(--ease),
+    visibility var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+#overview-btn.visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+#overview-btn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+#overview-btn:hover:not(:disabled) {
+  background: #a3a3a3;
+  color: var(--bg-panel);
+}
+
+#overview-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* The pad, when it is on screen, owns the corner: the button follows its
+   bottom row (3 arrows + the two gaps + the same 8px the pad leaves elsewhere). */
+#arrow-pad.visible:not([hidden]) ~ #overview-btn {
+  left: calc(var(--overview-left) + 3 * 54px + 2 * 6px + 8px);
+}
+
+/* Label on hover, to the right of the button. */
+.overview-tip {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-left: 6px;
+  padding: 4px 8px;
+  background: var(--text);
+  color: var(--bg-panel);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+#overview-btn:hover .overview-tip,
+#overview-btn:focus-visible .overview-tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* Below 1100px the info card is a bottom sheet hugging the same edge: the
+   button rises above the sheet's capped height instead of hiding behind it. */
+@media (max-width: 1100px) {
+  body.info-open #overview-btn {
+    bottom: calc(12px + 40vh + 8px);
+  }
+}
+
+@media (max-width: 640px) {
+  #overview-btn {
+    --overview-size: 48px;
+    --overview-left: 12px;
+    --overview-bottom: 16px;
+  }
+  /* At this width the pad sits above the button, so the button keeps the
+     corner instead of following the pad's bottom row. */
+  #arrow-pad.visible:not([hidden]) ~ #overview-btn {
+    left: var(--overview-left);
+  }
+  /* The info sheet here clears the command bar, so its footprint is taller. */
+  body.info-open #overview-btn {
+    bottom: calc(56px + 38vh + 8px);
+  }
+}
+
+/* ============================================================
+   DECADE RAIL (grid view only)
+   ============================================================ */
+/* The grid is chronological, so the decades are its table of contents. The
+   rail hangs under the settings card, on the left edge, and is a scrollbar
+   rather than a list: one continuous track whose length follows the sheet, the
+   thumb tracking the rows in view, and one label per era placed where that era
+   actually sits in the sheet. `js/grid.js` sets `top`, `left` and `height` from
+   the card's footprint. Solid white like the other panels: it is a surface, not
+   a set of floating labels. */
+#decade-rail {
+  position: absolute;
+  left: 16px;
+  /* `js/grid.js` overrides this from the card's actual footprint. */
+  top: calc(var(--panel-top) + var(--panel-h) + 16px);
+  width: 68px;
+  height: 320px;
+  z-index: 26;
+  background: var(--bg-panel);
+  border: none;
+  box-shadow: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#decade-rail.hidden {
+  display: none;
+}
+
+/* Wide invisible grab area around the hairline, so a 1px track is still easy
+   to catch with a finger. */
+#decade-rail .decade-track {
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 6px;
+  width: 20px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+#decade-rail .decade-track::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--border);
+}
+
+#decade-rail .decade-thumb {
+  position: absolute;
+  left: -2px;
+  width: 6px;
+  min-height: 24px;
+  background: var(--text);
+}
+
+/* The track and the labels span the same band inside the panel, so a label's
+   `top` and the thumb's `top` mean the same thing. */
+#decade-rail .decade-labels {
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 18px;
+  right: 6px;
+}
+
+#decade-rail .decade-label {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-transform: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+#decade-rail .decade-label:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+#decade-rail .decade-label.active {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Too few images between two eras to fit both labels: the rail keeps the
+   earlier one and drops this one (decided in `placeDecadeLabels`). */
+#decade-rail .decade-label.hidden {
+  display: none;
+}
+
+/* Shared ✕ used by the info card (absolutely positioned over its top-right
+   corner) and the debug panel header (inline in the header row). */
+.close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-icon-sm);
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.close-btn:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+/* On the ink card the ✕ is white and its hover is a lift of the ground. */
+#info-panel .close-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: #ffffff;
+  background: transparent;
+}
+
+#info-panel .close-btn:hover {
+  color: #ffffff;
+  background: #1a1a1a;
+}
+
+/* ============================================================
+   DEBUG PANEL (hidden by default — hosts the render controls)
+   ============================================================ */
+#debug-panel {
+  position: absolute;
+  top: 74px;
+  /* Right, not left: the settings card owns the left edge now. */
+  right: 32px;
+  width: 268px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 30;
+}
+
+#debug-panel.hidden {
+  display: none;
+}
+
+#debug-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+#debug-panel-header .panel-title {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+/* The fps readout takes the auto margin, so it and the ✕ sit together on the
+   right while the title stays left. */
+#debug-fps {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+  /* Tabular figures: the number must not jitter as it changes. */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+#debug-panel-header .close-btn {
+  margin-left: 0;
+  width: 22px;
+  height: 22px;
+  background: transparent;
+}
+
+#debug-panel-header .close-btn:hover {
+  background: var(--bg-hover);
+}
+
+/* lil-gui ships its own fixed-position styling for the autoPlace case; hosted
+   in a container it is a plain block, so it only needs to fill the panel and
+   borrow the app's palette. */
+#debug-panel-body .lil-gui {
+  --width: 100%;
+  --background-color: var(--bg-panel-alt);
+  --widget-color: var(--bg-elev);
+  --title-background-color: var(--bg-elev);
+  --hover-color: var(--bg-hover);
+  /* lil-gui paints `focus-color` behind focused widgets while the text stays
+     `text-color`, so the accent itself would give dark-on-dark-blue. A tint of
+     it keeps the focus affordance and the contrast. */
+  --focus-color: rgba(0, 0, 0, 0.12);
+  --number-color: #000000;
+  --string-color: #000000;
+  /* Both default to #ebebeb in lil-gui. Left alone they are near-white text on
+     the light panel above. */
+  --text-color: var(--text);
+  --title-text-color: var(--text);
+  /* lil-gui brings its own typefaces (system sans, Menlo mono). Point them at
+     the app's so the debug panel is not a second type system. The sizes are
+     left alone: lil-gui's 11px is within a rounding error of --fs-xs, and its
+     touch stylesheet raises them on purpose. */
+  --font-family: var(--font);
+  --font-family-mono: var(--font-mono);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+/* ============================================================
+   LOADING
+   ============================================================ */
+/* The chrome is in the markup before the catalog is, and offering an archive of
+   greyed-out buttons over a blank canvas reads as a broken page. Everything
+   except the loader stays hidden until the first layout is on screen and the
+   panels are wired (js/main.js takes the class off). */
+body.is-loading > *:not(#loading) {
+  visibility: hidden;
+}
+
+#loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--text);
+  z-index: 5;
+  text-align: center;
+}
+
+/* Nine black "photos", the same 4:3 ratio in both orientations, scattered at
+   varied sizes so that no two touch. Everything is a percentage of the stage,
+   so the stage size alone scales the whole mark (60px: 40% smaller than the
+   first version). Hand-placed rather than randomised, so every boot looks the
+   same.
+
+   Motion: each tile flies in from outside the stage — `--tx`/`--ty` are its
+   outward direction, long enough that it starts clear of every edge — and
+   settles into place one after another. The offsets are in units of the stage
+   size, so they scale with it. */
+.loader-sheet {
+  --stage-size: 60px;
+  position: relative;
+  width: var(--stage-size);
+  height: var(--stage-size);
+}
+
+.loader-tile {
+  position: absolute;
+  background: var(--accent);
+  /* `backwards` holds the 0% frame (outside, invisible) until the tile's turn
+     comes; without it a tile would wait in its final spot, already opaque. */
+  animation: loader-tile-fly 4.2s cubic-bezier(.2, .7, .2, 1) infinite backwards;
+  will-change: transform, opacity;
+}
+
+.loader-tile:nth-child(1) { left: 1.5%;  top: 4.5%;  width: 29%;    height: 21.75%; --tx: -.300; --ty: -.305; animation-delay: 0.28s; }
+.loader-tile:nth-child(2) { left: 73.8%; top: 68.8%; width: 26%;    height: 19.5%;  --tx:  .309; --ty:  .240; animation-delay: 0.84s; }
+.loader-tile:nth-child(3) { left: 60.2%; top: 23.3%; width: 19.5%;  height: 26%;    --tx:  .447; --ty: -.307; animation-delay: 0.14s; }
+.loader-tile:nth-child(4) { left: 22.9%; top: 67.3%; width: 17.25%; height: 23%;    --tx: -.242; --ty:  .378; animation-delay: 0.70s; }
+.loader-tile:nth-child(5) { left: 29.8%; top: 43.7%; width: 23%;    height: 17.25%; --tx: -.586; --ty:  .157; animation-delay: 0.42s; }
+.loader-tile:nth-child(6) { left: 0.2%;  top: 76.6%; width: 17.25%; height: 23%;    --tx: -.219; --ty:  .202; animation-delay: 0.98s; }
+.loader-tile:nth-child(7) { left: 44.7%; top: 78.9%; width: 20%;    height: 15%;    --tx:  .035; --ty:  .271; animation-delay: 0.56s; }
+.loader-tile:nth-child(8) { left: 34.3%; top: 3.6%;  width: 15%;    height: 20%;    --tx: -.066; --ty: -.295; animation-delay: 0s; }
+.loader-tile:nth-child(9) { left: 74.9%; top: 0.6%;  width: 20%;    height: 15%;    --tx:  .168; --ty: -.202; animation-delay: 1.12s; }
+
+/* Arrive in 18% of the cycle, hold, then fade out together; the reset to the
+   offset happens while the tile is invisible, so the loop has no visible jump. */
+@keyframes loader-tile-fly {
+  0% {
+    transform: translate(calc(var(--stage-size) * var(--tx)), calc(var(--stage-size) * var(--ty))) scale(.85);
+    opacity: 0;
+  }
+  18%, 86% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  96%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0;
+  }
+}
+
+/* Without motion the arrangement still reads as "not ready". */
+@media (prefers-reduced-motion: reduce) {
+  .loader-tile {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Announced, never drawn: the boot screen shows no text of its own. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.error-title {
+  color: var(--danger);
+  font-weight: 500;
+  line-height: var(--lh-heading);
+}
+
+.error-message {
+  font-size: var(--fs-sm);
+  margin-top: 8px;
+  color: var(--text-dim);
+  max-width: 65ch;
+}
+
+.error-hint {
+  font-size: var(--fs-xs);
+  margin-top: 12px;
+  color: var(--text-muted);
+  max-width: 65ch;
+}
+
+/* ============================================================
+   TOP RIGHT (icon cluster)
+   ============================================================ */
+/* Commands live in the bottom-right corner: the top of the page belongs to
+   the view menu and the trails column. */
+#image-count-help-panel {
+  position: absolute;
+  bottom: var(--trails-inset);
+  right: var(--trails-inset);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--command-gap);
+  /* Exactly the trails column's width: the search chip takes what the help
+     chip leaves, so the bar right-aligns with the panel above it. */
+  width: min(var(--trails-panel-w), calc(100vw - var(--trails-inset) * 2));
+  z-index: 20;
+}
+
+/* Commands are ink chips: 36px square, white glyph, no radius, no shadow.
+   Hover lightens the fill, exactly like the rest of the flat chrome. */
+.icon-btn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--text);
+  color: var(--bg-panel);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.icon-btn:hover,
+.icon-btn[aria-expanded='true'] {
+  background: #a3a3a3;
+  color: var(--bg-panel);
+}
+
+.icon-btn svg {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* A command that is more than a symbol: the lens carries its caption, so the
+   chip widens to hold icon + word. */
+#search-btn {
+  /* Fills the bar: the pair is as wide as the trails column, no wider. */
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+#search-btn .cmd-label {
+  line-height: 1;
+}
+
+/* ============================================================
+   HELP OVERLAY
+   ============================================================ */
+#help-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.86);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+#help-overlay.visible {
+  display: flex;
+}
+
+#help-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--text);
+  border-radius: 0;
+  padding: 24px;
+  min-width: 340px;
+  max-width: 90vw;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: none;
+}
+
+#help-box .help-title {
+  font-size: var(--fs-title);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+
+#help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-key {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.help-key .kbd {
+  flex: 0 0 auto;
+  min-width: 68px;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.help-note {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  max-width: 65ch;
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  background: var(--text);
+  border: 1px solid var(--text);
+  border-radius: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--bg-panel);
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+  box-shadow: none;
+}
+
+#toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+/* Below this width the info card turns back into a bottom sheet. */
+@media (max-width: 1100px) {
+  /* A right-hand card would eat too much of the canvas here, so it becomes a
+     bottom sheet; the icons stay in their corner. */
+  #info-panel {
+    top: auto;
+    left: 12px;
+    right: auto;
+    width: min(var(--info-w), calc(100vw - 24px));
+    height: auto;
+    bottom: 12px;
+    max-height: 40vh;
+  }
+  /* The card is a bottom sheet at this width and the rail hangs down the same
+     left edge, so the rail steps aside rather than sharing the space. */
+  body.info-open #decade-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Phones breathe closer to the edge; both the trails column and the command
+     bar follow this, since they share the token. */
+  :root {
+    --trails-inset: 10px;
+  }
+  /* The settings card hugs the left edge at a reduced width instead of
+     spanning the viewport. */
+  #ui-panel {
+    top: 12px;
+    left: 10px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100vh - 24px);
+  }
+  /* The single row wraps only when the viewport is too narrow for it. */
+  #ui-panel-row {
+    flex-wrap: wrap;
+  }
+  /* Keep the metadata sheet clear of the trails overlay. */
+  #info-panel {
+    left: 10px;
+    right: auto;
+    width: min(320px, calc(100vw - 20px - var(--trails-panel-w)));
+    bottom: 56px;
+    max-height: 38vh;
+  }
+  #debug-panel {
+    top: 64px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+  }
+  button {
+    font-size: var(--fs-sm);
+    padding: 7px 8px;
+  }
+  #search-input {
+    font-size: var(--fs-sm);
+    padding: 8px 34px 8px 38px;
+  }
+  #search-shortcut {
+    display: none;
+  }
+  /* Tighter corner on a phone: the bar inherits it from `--trails-inset`. */
+  #image-count {
+    font-size: var(--fs-xs);
+    padding: 5px 10px;
+  }
+  #help-box {
+    min-width: 280px;
+    padding: 22px 20px;
+  }
+}
+
+/* ============================================================
+   PARALLAX FORMULA (inline, under the model dropdown)
+   ============================================================ */
+#parallax-section {
+  /* The card's own gap already separates this from the toolbar row. */
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#parallax-section.hidden {
+  display: none;
+}
+
+.parallax-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.parallax-badge {
+  font-size: 11px;
+  font-weight: 400;
+  padding: 3px 8px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.parallax-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.parallax-presets select {
+  flex: 1;
+  min-width: 0; /* let a long preset name truncate instead of widening the card */
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.parallax-presets select:focus {
+  border-color: var(--text);
+}
+
+.parallax-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.parallax-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 4px 8px;
+}
+
+.parallax-field:focus-within {
+  border-color: var(--text);
+  box-shadow: none;
+}
+
+.axis-tag {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+.axis-x { background: rgba(3, 105, 161, 0.12); color: #0369a1; }
+.axis-y { background: rgba(21, 128, 61, 0.12); color: #15803d; }
+
+.parallax-field input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  outline: none;
+}
+
+.parallax-field select {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.parallax-field select:focus {
+  color: var(--text);
+}
+
+.parallax-field .polarity {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.axis-field {
+  gap: 6px;
+}
+
+/* ============================================================
+   CONFIRM DIALOG
+   Completing a trail cannot be undone, so the command asks first. Unlike the
+   spotlight, this one blocks: a stray tap on the panel behind must not answer
+   the question for the user.
+   ============================================================ */
+#confirm-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#confirm-modal.hidden {
+  display: none;
+}
+
+#confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+#confirm-box {
+  position: relative;
+  width: 420px;
+  max-width: 86vw;
+  padding: 18px 20px 16px;
+  background: var(--bg-panel);
+  border: 1px solid var(--text);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#confirm-title {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+#confirm-message {
+  margin: 8px 0 16px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+  color: var(--text-dim);
+}
+
+#confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Squared like the trail bar's commands, since this dialog exists for them. */
+#confirm-actions button {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--text);
+}
+
+#confirm-cancel:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--text);
+  color: var(--text);
+}
+
+/* Id-scoped both levels deep: the group rule above is `#confirm-actions button`,
+   which would otherwise out-specify a bare `#confirm-ok`. */
+#confirm-actions #confirm-ok {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-panel);
+}
+
+#confirm-actions #confirm-ok:hover:not(:disabled) {
+  background: #a3a3a3;
+  border-color: #a3a3a3;
+  color: var(--bg-panel);
+}

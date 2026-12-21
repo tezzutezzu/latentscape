@@ -1,0 +1,10 @@
+{
+  "info": {
+    "fields": [
+      { "field": "date" },
+      { "field": "caption", "type": "prose" },
+      { "field": "keywords" },
+      { "field": "location" }
+    ]
+  }
+}

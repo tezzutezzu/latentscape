@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Latentscape</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- The reference's typeface. Falls back to the system sans when the
+       installation has no network. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
+  <!-- Installation theme: token overrides only (see css/theme.css). -->
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/trails-panel.css">
+</head>
+
+<body class="is-loading">
+
+  <div id="canvas-container"></div>
+
+  <!-- The Cartesian's two formula axes, named at the edge of the map with the
+       words that define them. Positioned every frame by js/scene.js. -->
+  <div id="axis-labels" aria-hidden="true">
+    <span class="axis-label axis-x" data-end="x-to"></span>
+    <span class="axis-label axis-x" data-end="x-from"></span>
+    <span class="axis-label axis-y" data-end="y-to"></span>
+    <span class="axis-label axis-y" data-end="y-from"></span>
+  </div>
+
+  <!-- Loading. Nine black "photos" flying in from outside the stage, one after
+       another: the atlas sheets are tens of megabytes, and a figure would sit
+       at 100% for seconds while the GPU uploads them. The chrome around it
+       stays hidden (body.is-loading) until the first layout is on screen, so
+       nothing half-wired is offered. -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="loader-sheet" aria-hidden="true">
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+      <span class="loader-tile"></span>
+    </div>
+    <span class="visually-hidden" data-i18n="loader.loading">Loading the archive…</span>
+  </div>
+
+  <!-- Commands: bottom-right corner, clear of the settings card and the
+       trails column. The lens carries its own caption. -->
+  <div id="image-count-help-panel">
+    <button id="search-btn" class="icon-btn" title="Search (⌘K)" aria-label="Search"
+            data-i18n-title="shell.searchTitle" data-i18n-aria-label="shell.searchAria">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M12.75 12.75L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+      </svg>
+      <span class="cmd-label" data-i18n="shell.searchLabel">Search</span>
+    </button>
+    <button id="help-btn" class="icon-btn" title="Help (?)" aria-label="Help"
+            data-i18n-title="shell.helpTitle" data-i18n-aria-label="shell.helpAria">?</button>
+  </div>
+
+  <!-- Settings card: permanently visible (no popover, no gear button, no
+       shortcut) and pinned to the left edge. Parallax is the last entry of the
+       view menu: picking it opens the projection editor underneath. -->
+  <div id="ui-panel">
+    <!-- The visible control: one labeled column per question. It drives the
+         original #toggle-3d / #model-select kept below, which stay in the DOM
+         for js/ui.js (js/menu.js writes them and fires `change`). -->
+    <div class="af-menu" id="af-menu">
+      <div class="af-row af-row--view">
+        <span class="af-label" id="af-view-label" data-i18n="shell.viewLabel">View</span>
+        <div class="af-dropdown af-value" id="af-dropdown" role="listbox"
+             aria-labelledby="af-view-label">
+          <div class="af-item" style="--i:0">
+            <button class="af-btn af-option" type="button" role="option" aria-selected="false"
+                    data-value="clip">
+              <span class="af-option-text" data-i18n="mode.semantic">Semantic</span>
+              <span class="af-marker" aria-hidden="true">
+                <svg class="af-chevron" viewBox="0 0 24 24" fill="none">
+                  <path d="M3 8l9 9 9-9" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/>
+                </svg>
+                <span class="af-dot"></span>
+              </span>
+            </button>
+          </div>
+          <div class="af-item" style="--i:1">
+            <button class="af-btn af-option" type="button" role="option" aria-selected="false"
+                    data-value="dino">
+              <span class="af-option-text" data-i18n="mode.formal">Formal</span>
+              <span class="af-marker" aria-hidden="true">
+                <svg class="af-chevron" viewBox="0 0 24 24" fill="none">
+                  <path d="M3 8l9 9 9-9" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/>
+                </svg>
+                <span class="af-dot"></span>
+              </span>
+            </button>
+          </div>
+          <div class="af-item" style="--i:2">
+            <button class="af-btn af-option" type="button" role="option" aria-selected="false"
+                    data-value="color">
+              <span class="af-option-text" data-i18n="mode.color">Color</span>
+              <span class="af-marker" aria-hidden="true">
+                <svg class="af-chevron" viewBox="0 0 24 24" fill="none">
+                  <path d="M3 8l9 9 9-9" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/>
+                </svg>
+                <span class="af-dot"></span>
+              </span>
+            </button>
+          </div>
+          <div class="af-item" style="--i:3">
+            <button class="af-btn af-option" type="button" role="option" aria-selected="false"
+                    data-value="grid">
+              <span class="af-option-text" data-i18n="mode.chronology">Chronology</span>
+              <span class="af-marker" aria-hidden="true">
+                <svg class="af-chevron" viewBox="0 0 24 24" fill="none">
+                  <path d="M3 8l9 9 9-9" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/>
+                </svg>
+                <span class="af-dot"></span>
+              </span>
+            </button>
+          </div>
+          <div class="af-item" style="--i:4">
+            <button class="af-btn af-option" type="button" role="option" aria-selected="false"
+                    data-value="parallax">
+              <span class="af-option-text" data-i18n="mode.parallax">Cartesian</span>
+              <span class="af-marker" aria-hidden="true">
+                <svg class="af-chevron" viewBox="0 0 24 24" fill="none">
+                  <path d="M3 8l9 9 9-9" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/>
+                </svg>
+                <span class="af-dot"></span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="af-row af-row--switch">
+        <div class="af-toggle" id="af-toggle" data-state="none" role="radiogroup"
+             aria-label="3D or 2D view" data-i18n-aria-label="shell.viewToggleAria">
+          <span class="af-toggle-thumb" aria-hidden="true"></span>
+          <button class="af-btn af-toggle-opt" type="button" role="radio"
+                  aria-checked="false" data-view="3d">3D</button>
+          <button class="af-btn af-toggle-opt" type="button" role="radio"
+                  aria-checked="false" data-view="2d" tabindex="-1">2D</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The original controls: hidden, still read and driven by js/ui.js. -->
+    <div id="ui-panel-row" class="af-hidden-controls" aria-hidden="true">
+      <div class="field">
+        <label class="field-label" for="model-select" data-i18n="shell.viewLabel">View</label>
+        <select id="model-select" title="Mode" data-i18n-title="shell.viewTitle">
+          <option value="clip" selected data-i18n="mode.semantic">Semantic</option>
+          <option value="dino" data-i18n="mode.formal">Formal</option>
+          <option value="color" data-i18n="mode.color">Color</option>
+          <option value="grid" data-i18n="mode.chronology">Chronology</option>
+          <option value="parallax" data-i18n="mode.parallax">Parallax</option>
+        </select>
+      </div>
+
+      <label class="switch" title="3D landscape on / 2D map off"
+             data-i18n-title="shell.switchTitle">
+        <input type="checkbox" id="toggle-3d" role="switch" aria-label="3D view" checked
+               data-i18n-aria-label="shell.switchAria">
+        <span class="switch-track"></span>
+        <span class="switch-text">3D</span>
+      </label>
+    </div>
+
+    <!-- Parallax Formula (expands under the row; picked from the view menu) -->
+    <div id="parallax-section" class="hidden">
+      <div class="parallax-header">
+        <span id="parallax-distortion-badge" class="parallax-badge"
+              data-i18n="parallax.distortionPending">Distortion: --</span>
+      </div>
+
+      <div class="parallax-presets">
+        <label for="parallax-preset-select" data-i18n="parallax.presetLabel">Preset:</label>
+        <select id="parallax-preset-select">
+          <option value="Portrait vs Landscape" data-i18n="parallax.presetPortrait">Portrait vs Landscape</option>
+          <option value="Monochrome vs Color" data-i18n="parallax.presetMonochrome">Monochrome vs Color</option>
+          <option value="Classical vs Modern" data-i18n="parallax.presetClassical">Classical vs Modern</option>
+          <option value="Custom" data-i18n="parallax.presetCustom">Custom Formula</option>
+        </select>
+      </div>
+
+      <div class="parallax-fields">
+        <div class="parallax-field axis-field">
+          <span class="axis-tag axis-x">X</span>
+          <select id="parallax-x-to" title="Axis X: toward"
+                  data-i18n-title="parallax.axisXTo"></select>
+          <span class="polarity">→</span>
+          <select id="parallax-x-from" title="Axis X: away (optional)"
+                  data-i18n-title="parallax.axisXFrom"></select>
+        </div>
+        <div class="parallax-field axis-field">
+          <span class="axis-tag axis-y">Y</span>
+          <select id="parallax-y-to" title="Axis Y: toward"
+                  data-i18n-title="parallax.axisYTo"></select>
+          <span class="polarity">→</span>
+          <select id="parallax-y-from" title="Axis Y: away (optional)"
+                  data-i18n-title="parallax.axisYFrom"></select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Decade rail: the chronological grid's scrollbar (grid view only). It
+       hangs under the settings card, samples the sheet's decades along a
+       continuous track and is dragged like any scrollbar. -->
+  <div id="decade-rail" class="hidden" role="group" aria-label="Jump to decade"
+       data-i18n-aria-label="grid.railLabel">
+    <div class="decade-track" aria-hidden="true">
+      <div class="decade-thumb"></div>
+    </div>
+    <div class="decade-labels"></div>
+  </div>
+
+  <!-- Directional pad: the arrow keys, for the touch installation. Only shown
+       while an image is selected, because that is the only time the keys do
+       anything. -->
+  <div id="arrow-pad" role="group" aria-label="Move between images"
+       data-i18n-aria-label="shell.arrowPad">
+    <button type="button" class="arrow-btn up" data-dir="up" aria-label="Up"
+            data-i18n-aria-label="shell.up">↑</button>
+    <button type="button" class="arrow-btn left" data-dir="left" aria-label="Left"
+            data-i18n-aria-label="shell.left">←</button>
+    <button type="button" class="arrow-btn down" data-dir="down" aria-label="Down"
+            data-i18n-aria-label="shell.down">↓</button>
+    <button type="button" class="arrow-btn right" data-dir="right" aria-label="Right"
+            data-i18n-aria-label="shell.right">→</button>
+  </div>
+
+  <!-- Overview: pulls back to the whole archive in the direction you are
+       looking from. Shares the pad's corner (css/style.css, js/overview.js)
+       and is offered only while an image is selected. -->
+  <button type="button" id="overview-btn"
+          aria-label="Back to the overview of the archive"
+          data-i18n-aria-label="shell.overviewAria">
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="square"/>
+      <rect x="7" y="7" width="6" height="6" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    <span class="overview-tip" aria-hidden="true" data-i18n="shell.overviewLabel">Overview</span>
+  </button>
+
+  <!-- Info card (bottom centre, follows the current selection).
+       No title: the caption and the tags already identify the image. -->
+  <div id="info-panel" role="region" aria-labelledby="info-title">
+    <button class="close-btn" id="close-info" aria-label="Close info panel"
+            data-i18n-aria-label="info.close">✕</button>
+    <article id="info-body"></article>
+  </div>
+
+  <!-- Picture commands. js/trails.js places one of them under the selected
+       picture, never both: while a trail is open it adds the picture to it,
+       with no trail open it starts one. -->
+  <button id="add-to-trail-btn" type="button" hidden
+          data-i18n="trails.addCurrent">＋ Add selected image</button>
+  <button id="new-trail-btn" type="button" hidden title="Start a new trail"
+          data-i18n-title="trails.newTitle" data-i18n="trails.new">＋ New Trail</button>
+
+  <!-- Spotlight Search Modal (macOS Spotlight style) -->
+  <div id="spotlight-modal" class="hidden">
+    <div id="spotlight-backdrop"></div>
+    <div id="spotlight-box">
+      <div id="spotlight-drag-handle">
+        <span class="spotlight-drag-title" data-i18n="search.title">Search</span>
+        <span class="spotlight-drag-grip" title="Drag to move"
+              data-i18n-title="search.dragToMove">⠿</span>
+        <button type="button" class="close-btn" id="close-search"
+                aria-label="Close search" data-i18n-aria-label="search.close">✕</button>
+      </div>
+      <div id="spotlight-input-wrapper">
+        <span class="spotlight-icon">🔍</span>
+        <input type="text" id="search-input" autocomplete="off"
+               placeholder="Search images by caption, tag or filename..."
+               data-i18n-placeholder="search.placeholder" />
+        <span id="search-shortcut">⌘K</span>
+        <div id="search-loading">
+          <div class="spinner-small"></div>
+        </div>
+      </div>
+      <div id="search-results">
+        <div id="search-results-list"></div>
+        <div id="search-stats"></div>
+      </div>
+
+      <!-- On-screen keyboard (installation without a physical keyboard).
+           Lives inside the box so it opens and closes with the search; the
+           has-keyboard class turns the results into a scrolling pane above it.
+           Enter is here on purpose: it is the only way to pick a result. -->
+      <div id="virtual-keyboard" role="group" aria-label="On-screen keyboard"
+           data-i18n-aria-label="vk.label">
+        <div class="vk-row">
+          <button type="button" data-key="1">1</button>
+          <button type="button" data-key="2">2</button>
+          <button type="button" data-key="3">3</button>
+          <button type="button" data-key="4">4</button>
+          <button type="button" data-key="5">5</button>
+          <button type="button" data-key="6">6</button>
+          <button type="button" data-key="7">7</button>
+          <button type="button" data-key="8">8</button>
+          <button type="button" data-key="9">9</button>
+          <button type="button" data-key="0">0</button>
+        </div>
+        <div class="vk-row">
+          <button type="button" data-key="q">q</button>
+          <button type="button" data-key="w">w</button>
+          <button type="button" data-key="e">e</button>
+          <button type="button" data-key="r">r</button>
+          <button type="button" data-key="t">t</button>
+          <button type="button" data-key="y">y</button>
+          <button type="button" data-key="u">u</button>
+          <button type="button" data-key="i">i</button>
+          <button type="button" data-key="o">o</button>
+          <button type="button" data-key="p">p</button>
+        </div>
+        <div class="vk-row">
+          <button type="button" data-key="a">a</button>
+          <button type="button" data-key="s">s</button>
+          <button type="button" data-key="d">d</button>
+          <button type="button" data-key="f">f</button>
+          <button type="button" data-key="g">g</button>
+          <button type="button" data-key="h">h</button>
+          <button type="button" data-key="j">j</button>
+          <button type="button" data-key="k">k</button>
+          <button type="button" data-key="l">l</button>
+        </div>
+        <div class="vk-row">
+          <button type="button" data-key="z">z</button>
+          <button type="button" data-key="x">x</button>
+          <button type="button" data-key="c">c</button>
+          <button type="button" data-key="v">v</button>
+          <button type="button" data-key="b">b</button>
+          <button type="button" data-key="n">n</button>
+          <button type="button" data-key="m">m</button>
+          <button type="button" data-key="Backspace" class="vk-wide" aria-label="Backspace"
+                  data-i18n-aria-label="vk.backspace">⌫</button>
+        </div>
+        <div class="vk-row">
+          <button type="button" data-key=" " class="vk-space" aria-label="Space"
+                  data-i18n-aria-label="vk.space" data-i18n="vk.spaceKey">space</button>
+          <button type="button" data-key="Enter" class="vk-wide" aria-label="Enter"
+                  data-i18n-aria-label="vk.enter">↵</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Debug Panel (hidden by default; ⇧D is the only way to reveal it) -->
+  <div id="debug-panel" class="hidden">
+    <div id="debug-panel-header">
+      <span class="panel-title">Debug</span>
+      <span id="debug-fps" aria-live="off">-- fps</span>
+      <button class="close-btn" id="close-debug" aria-label="Close debug panel">✕</button>
+    </div>
+    <div id="debug-panel-body"></div>
+  </div>
+
+  <!-- Trails panel: a compact overlay in catalogue mode, full-height while a
+       trail is being viewed or edited. -->
+  <aside id="trails-panel" data-view="list" aria-label="Trails"
+         data-i18n-aria-label="trails.panel">
+    <header id="trails-header">
+      <button id="trail-back-btn" type="button" data-i18n="trails.back" hidden>← Back</button>
+      <span class="trails-title" data-i18n="trails.panel">Trails</span>
+      <button id="trails-collapse-btn" type="button" aria-expanded="false"
+              title="Expand trails" aria-label="Expand trails"
+              data-i18n-title="trails.expand" data-i18n-aria-label="trails.expand"><svg
+              viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3.5 6l4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.5"
+              stroke-linecap="square"/>
+      </svg></button>
+    </header>
+    <div id="trails-list-view" class="trails-view">
+      <p id="trails-empty" data-i18n="trails.empty">No trails yet.</p>
+      <div id="trails-list"></div>
+    </div>
+    <section id="trail-detail-view" class="trails-view" aria-label="Trail details"
+             data-i18n-aria-label="trails.detail">
+      <div id="trail-head">
+        <h2 id="trail-detail-name"><button id="trail-name-btn" type="button"
+            title="Edit trail" data-i18n-title="trails.editTitle"></button></h2>
+        <!-- The name opens this mode in place: the trail keeps one editable
+             identity, its name and its description, saved together. -->
+        <form id="trail-edit-form" hidden>
+          <label class="field">
+            <span class="field-label" data-i18n="trails.nameLabel">Name</span>
+            <input id="trail-name-input" type="text" maxlength="100"
+                   autocomplete="off" spellcheck="false"
+                   aria-label="Trail name" data-i18n-aria-label="trails.nameLabel">
+          </label>
+          <label class="field">
+            <span class="field-label" data-i18n="trails.descriptionLabel">Description</span>
+            <textarea id="trail-description-input" rows="3" maxlength="300"
+                      aria-label="Trail description"
+                      data-i18n-aria-label="trails.descriptionLabel"
+                      placeholder="Notes, context, or the story behind this sequence."
+                      data-i18n-placeholder="trails.descriptionPlaceholder"></textarea>
+          </label>
+          <div id="trail-edit-actions">
+            <button id="trail-edit-cancel" type="button"
+                    data-i18n="trails.editCancel">Cancel</button>
+            <button id="trail-edit-save" type="submit"
+                    data-i18n="trails.editSave">Save</button>
+          </div>
+        </form>
+      </div>
+      <p id="trail-detail-empty" data-i18n="trails.emptyDetail" hidden>This trail is empty:
+        select an image on the map, then add it from under the picture.</p>
+      <div id="trails-current" role="list"></div>
+      <p id="trail-confirm-message" hidden></p>
+      <div id="trail-detail-actions">
+        <button id="trail-cancel-btn" type="button" data-i18n="trails.cancel">Cancel trail</button>
+        <button id="trail-confirm-no" type="button" data-i18n="confirm.cancel">Cancel</button>
+        <button id="trail-confirm-yes" type="button" data-i18n="confirm.ok">Confirm</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Help Overlay -->
+  <div id="help-overlay">
+    <div id="help-box">
+      <div class="help-title" data-i18n="help.title">Controls</div>
+      <div id="help-list"></div>
+      <div class="help-note" data-i18n="help.note">Glowing halo = active trail · Colored lines = trails · Idle for 10s = orbit the default view</div>
+    </div>
+  </div>
+
+  <!-- Confirmation dialog: completing a trail is irreversible, so the command
+       asks first. -->
+  <div id="confirm-modal" class="hidden" role="dialog" aria-modal="true"
+       aria-labelledby="confirm-title">
+    <div id="confirm-backdrop"></div>
+    <div id="confirm-box">
+      <div id="confirm-title" data-i18n="confirm.title">Complete this trail?</div>
+      <p id="confirm-message"></p>
+      <div id="confirm-actions">
+        <button id="confirm-cancel" data-i18n="confirm.cancel">Cancel</button>
+        <button id="confirm-ok" data-i18n="confirm.ok">✓ Complete trail</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- Three.js Libraries -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"
+  }
+}
+</script>
+
+  <!-- Application -->
+  <script type="module" src="js/main.js"></script>
+</body>
+
+</html>

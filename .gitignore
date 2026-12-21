@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node (the frontend loads three.js from a CDN; npm is only used for tests)
+node_modules/
+.wrangler/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Generated archives. A set holds images/, images_original/, output/ and
+# atlases/ (see backend/sets.py); none of them is ever committed. The one
+# exception is config.json, which is authored, not generated.
+sets/*/*
+!sets/*/config.json
+
+# Build output and local scratch space
+dist/
+tmp/
+logs/
+
+# Model / checkpoint files
+*.ckpt
+*.onnx
+*.npz
+*.npy
+*.pkl
+*.pickle
+*.pt
+*.pth
+*.safetensors

@@ -1,0 +1,16 @@
+/* Installation theme.
+   ============================================================
+   Loaded after css/style.css, and expected to contain only overrides of the
+   design tokens declared in `:root` there — that way an installation branch
+   restyles the viewer without editing the shared stylesheet (and without
+   fighting `main` on every merge).
+
+   Example:
+
+   :root {
+     --accent: #8c2f39;
+     --accent-press: #6f232b;
+     --radius: 4px;
+     --font: 'Inter', system-ui, sans-serif;
+   }
+*/

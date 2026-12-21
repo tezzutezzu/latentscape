@@ -1,0 +1,31 @@
+# Latentscape
+
+> Turn a folder of images into an explorable 3D semantic map. Local CLIP + DINOv2
+> embeddings, UMAP and Parallax projections, static Three.js frontend.
+
+## Start here
+- [README](README.md): what it is, quick start, commands, license.
+- [AGENTS.md](AGENTS.md): operating contract for coding agents.
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, tests, conventions.
+
+## Deep docs
+- [Architecture](docs/ARCHITECTURE.md): build/runtime map and data flow.
+- [Pipeline](docs/PIPELINE.md): embeddings, projections, caches, flags.
+- [Frontend](docs/FRONTEND.md): modules, instanced mesh, shader, camera.
+- [API and schemas](docs/API_SPEC.md): static mounts, REST, JSON/bin formats.
+- [UI interactions](docs/UI_SPEC.md): layout, selection, trails, localization.
+- [Agent skills](.agent/skills/README.md): task-sized workflows.
+
+## Commands
+- Build a set: `python backend/build.py --from <folder> --set <name> --fast`
+- Catalog only: `python backend/main.py --set <name>`
+- Atlases: `python pack.py --set <name>`
+- Parallax: `python backend/prebake_parallax.py --set <name>`
+- Serve: `python -m uvicorn backend.server:app --reload`
+- Tests: `python -m pytest tests/ -v` and `npm test`
+
+## Invariants
+- Every archive is a set under `sets/`; never hardcode dataset paths.
+- Generated artifacts live in `sets/<set>/output|atlases/` and are gitignored.
+- No hardcoded UI copy: use `t('area.key')` from `js/i18n.js`.
+- Three.js r185, ES modules only, import map in `index.html`.

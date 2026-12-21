@@ -1,0 +1,298 @@
+/* ============================================================
+   VISUALIZZAZIONE / ORGANIZZA PER (top-left panel)
+   The menu the reference installs in place of the original #ui-panel row.
+   The native #model-select and #toggle-3d stay in the DOM — hidden, never
+   removed — because js/ui.js owns the state; js/menu.js drives them by
+   writing their value and firing `change`.
+   ============================================================ */
+
+:root {
+  --af-label-size: 10px;
+  --af-label-color: #666666;
+  --af-value-size: 20px;
+
+  /* Decisive opening, longer and softer close. */
+  --af-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --af-ease-soft: cubic-bezier(0.32, 0.72, 0, 1);
+  --af-t: 0.24s;
+  --af-open: 0.38s;
+  --af-close: 0.56s;
+  --af-fade-out: 0.22s;
+  --af-stagger: 0.05s;
+}
+
+/* The original controls stay in the page so ui.js keeps working; the menu is
+   the only visible control. */
+#ui-panel .af-hidden-controls {
+  display: none !important;
+}
+
+/* The Parallax editor (P) still opens under the menu. */
+#ui-panel #parallax-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ---------- Two columns: dropdown, then 3D / 2D ---------- */
+.af-menu {
+  display: flex;
+  align-items: flex-start;
+  gap: 48px;
+}
+
+.af-row {
+  display: grid;
+  grid-template-columns: auto;
+  align-items: start;
+}
+
+/* The caption above the selector value: small, quiet, aligned with it. */
+.af-label {
+  font-size: var(--af-label-size);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--af-label-color);
+}
+
+.af-value {
+  font-size: var(--af-value-size);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Buttons: undo the global "button" style of style.css ---------- */
+#ui-panel .af-btn {
+  appearance: none;
+  flex: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  text-align: left;
+  /* The global button rule uppercases; the menu is sentence case. */
+  text-transform: none;
+  transform: none;
+  transition: color var(--af-t) var(--af-ease-out);
+}
+
+#ui-panel .af-btn:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+}
+
+#ui-panel .af-btn:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- 3D / 2D ----------
+   Two-segment switch: thin outline, solid cursor flush with the border that
+   slides under the active entry, which is knocked out of it. Same height as
+   the "Organizza per" value row. */
+.af-toggle {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  justify-self: start;
+  width: 80px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--text);
+  border-radius: 2px;
+  box-sizing: border-box;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.af-toggle-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  background: var(--text);
+  transition:
+    transform var(--af-open) var(--af-ease-out),
+    opacity var(--af-t) var(--af-ease-out);
+}
+
+.af-toggle[data-state="2d"] .af-toggle-thumb {
+  transform: translateX(100%);
+}
+
+/* Cronologia has neither 3D nor 2D: no cursor. */
+.af-toggle[data-state="none"] .af-toggle-thumb {
+  opacity: 0;
+}
+
+/* The switch sits on the value's line, not on the caption's. */
+.af-row--switch {
+  margin-top: calc(var(--af-label-size) * 1.2);
+}
+
+/* In Cronologia there is no switch, so the card drops back to the width of what
+   it still holds. Parallax is the same: it is a plane, so there is no 3D/2D
+   choice to offer. */
+#af-menu.is-chronology .af-row--switch,
+#af-menu.is-parallax .af-row--switch {
+  display: none;
+}
+
+#ui-panel .af-toggle .af-toggle-opt {
+  position: relative;
+  z-index: 1;
+  padding: 0;
+  text-align: center;
+  color: var(--text);
+}
+
+#ui-panel .af-toggle .af-toggle-opt:hover:not(:disabled) {
+  color: var(--text-muted);
+}
+
+#ui-panel .af-toggle .af-toggle-opt[aria-checked="true"],
+#ui-panel .af-toggle .af-toggle-opt[aria-checked="true"]:hover {
+  color: var(--bg-panel);
+}
+
+/* ---------- Organizza per ----------
+   One list: closed, only the chosen option is visible. */
+.af-dropdown {
+  display: flex;
+  flex-direction: column;
+}
+
+.af-item {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    opacity var(--af-fade-out) var(--af-ease-out),
+    grid-template-rows var(--af-close) var(--af-ease-soft) 0.06s;
+}
+
+.af-item > .af-option {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.af-item.is-selected {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.af-dropdown.is-open .af-item {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--af-open) var(--af-ease-out),
+    opacity var(--af-open) var(--af-ease-out) calc(0.08s + var(--i) * var(--af-stagger));
+}
+
+#ui-panel .af-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  /* The padding lives on the text, not the button, so closed rows collapse
+     back to zero height. */
+  padding: 0;
+}
+
+.af-option-text {
+  /* 20px x 1.2 + 6 + 6 = 36px, as tall as the switch. */
+  padding: 6px 0;
+  transition: color var(--af-t) var(--af-ease-out);
+}
+
+/* Every entry is ink; the active one is told apart by the dot. */
+
+/* Indicator: chevron when closed, dot when open. */
+.af-marker {
+  position: relative;
+  width: 0.6em;
+  height: 0.6em;
+  flex: none;
+}
+
+.af-chevron,
+.af-dot {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition:
+    opacity var(--af-t) var(--af-ease-out),
+    transform var(--af-close) var(--af-ease-soft);
+}
+
+.af-chevron {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.6);
+}
+
+.af-dot {
+  width: 0.36em;
+  height: 0.36em;
+  border-radius: 50%;
+  background: var(--text);
+  opacity: 0;
+  transform: scale(0);
+}
+
+.af-item.is-selected .af-chevron {
+  opacity: 1;
+  transform: none;
+}
+
+.af-dropdown.is-open .af-chevron {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.6);
+}
+
+/* Hovering an open, unselected entry shows a pale grey dot. */
+.af-dropdown.is-open .af-item:not(.is-selected) .af-option:hover .af-dot,
+.af-dropdown.is-open .af-item:not(.is-selected) .af-option:focus-visible .af-dot {
+  background: var(--text-faint);
+  opacity: 1;
+  transform: scale(1);
+}
+
+.af-dropdown.is-open .af-item.is-selected .af-dot {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity var(--af-t) var(--af-ease-out),
+    transform var(--af-open) var(--af-ease-out);
+}
+
+/* ---------- Phone: the menu stays under the top commands ---------- */
+@media (max-width: 640px) {
+  .af-menu {
+    gap: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --af-t: 0s;
+    --af-open: 0s;
+    --af-close: 0s;
+    --af-fade-out: 0s;
+    --af-stagger: 0s;
+  }
+}

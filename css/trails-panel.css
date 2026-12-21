@@ -1,0 +1,950 @@
+/* ============================================================
+   TRACCE — the right-hand column
+   Flat overlay: white ground, #d6d6d6 hairlines, ink type, square corners,
+   no shadow and no blur. The catalogue collapses under its header; opening a
+   trail turns the same column into a full-height detail view.
+   ============================================================ */
+:root {
+  --trails-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --trails-ease-soft: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+#trails-panel {
+  position: absolute;
+  top: var(--panel-top);
+  right: var(--trails-inset);
+  bottom: auto;
+  left: auto;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--trails-panel-w), calc(100vw - var(--trails-inset) * 2));
+  /* Same height as the settings card when folded to its header; opening the
+     catalogue transitions it to the full drop above the command bar. */
+  height: var(--panel-h);
+  /* It stops above the command bar, never over it. */
+  max-height: calc(100vh - var(--panel-top) - var(--trails-bottom));
+  overflow: hidden;
+  padding: 12px;
+  /* The column itself unfolds: the cards are clipped by its edge while it
+     grows, so they ride the opening instead of popping in after it. */
+  transition: height 0.42s var(--trails-ease-soft);
+  background: var(--bg-panel);
+  border: none;
+  box-shadow: none;
+  color: var(--text);
+  /* The column itself folds on click; its controls and trail steps override
+     this with their own cursors. */
+  cursor: pointer;
+}
+
+#trails-panel input,
+#trails-panel textarea {
+  cursor: text;
+}
+
+/* An open trail is the whole column: the list yields to a tall, scrolling
+   sequence, so the panel spans down to the command bar's top edge. */
+#trails-panel[data-view="trail"] {
+  bottom: var(--trails-bottom);
+  height: auto;
+  min-height: var(--panel-h);
+  max-height: none;
+  padding: 12px;
+}
+
+/* ---------- Header: the column's title and its collapse control ---------- */
+#trails-header {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Folded to its header, the column shares the settings card's height; filling
+   it lets `align-items: center` place the title on the card's midline. */
+#trails-panel[data-view="list"]:not(.is-open) #trails-header {
+  flex: 1 1 auto;
+}
+
+.trails-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--fs-title);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* With a trail open the heading is the trail itself: the panel title is a
+   catalogue label, and repeating it here would only compete with the name. */
+#trails-panel[data-view="trail"] .trails-title {
+  display: none;
+}
+
+/* Back sits on the chevron's line: leaving a trail and folding the column are
+   the two ways out of this view, so they share one header. */
+#trails-panel[data-view="trail"] #trails-header {
+  justify-content: space-between;
+}
+
+#trail-back-btn {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.18s var(--trails-ease-out);
+}
+
+#trail-back-btn:hover:not(:disabled) {
+  border-color: transparent;
+  background: none;
+  color: #a3a3a3;
+}
+
+/* Always on screen: it is the only way to fold the panel, and the detail view
+   needs it too. */
+#trails-collapse-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.38s var(--trails-ease-out), color var(--t-fast) var(--ease);
+}
+
+#trails-collapse-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+#trails-collapse-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: #a3a3a3;
+}
+
+#trails-panel.is-open[data-view="list"] #trails-collapse-btn,
+#trails-panel[data-view="trail"] #trails-collapse-btn {
+  transform: rotate(180deg);
+}
+
+.trails-view {
+  min-height: 0;
+}
+
+/* ---------- Catalogue: a collapsible body ---------- */
+#trails-panel[data-view="list"] #trails-list-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    max-height 0.42s var(--trails-ease-soft),
+    opacity 0.22s var(--trails-ease-out);
+}
+
+#trails-panel.is-open[data-view="list"] {
+  /* The catalogue runs the whole drop to just above the command bar; its
+     cards scroll inside it instead of shrinking the column to their content. */
+  height: calc(100vh - var(--panel-top) - var(--trails-bottom));
+}
+
+#trails-panel.is-open[data-view="list"] #trails-list-view {
+  flex: 1 1 auto;
+  max-height: none;
+  opacity: 1;
+  visibility: visible;
+}
+
+#trails-panel:not([data-view="list"]) #trails-list-view {
+  display: none;
+}
+
+#trails-panel:not([data-view="trail"]) #trail-detail-view {
+  display: none;
+}
+
+#trails-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a3a3a3 transparent;
+}
+
+#trails-list:empty {
+  display: none;
+}
+
+#trails-list::-webkit-scrollbar,
+#trails-current::-webkit-scrollbar {
+  width: 4px;
+}
+
+#trails-list::-webkit-scrollbar-thumb,
+#trails-current::-webkit-scrollbar-thumb {
+  background: #a3a3a3;
+  border-radius: 0;
+}
+
+#trails-empty {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#trails-empty[hidden] {
+  display: none;
+}
+
+/* An open trail that has no pictures yet: the column still has to say what to
+   do, since the add command lives on the map, under the selected picture. */
+#trail-detail-empty {
+  flex: none;
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#trail-detail-empty[hidden] {
+  display: none;
+}
+
+/* A catalogue row: thumbnail, name, count. The 2px left bar is the trail's
+   own colour, the same one the scene draws. */
+#trails-panel .trail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 8px 8px 0;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  cursor: pointer;
+  transition: background 0.24s var(--trails-ease-out), padding 0.24s var(--trails-ease-out);
+}
+
+#trails-panel .trail-item:hover,
+#trails-panel .trail-item.highlighted,
+#trails-panel .trail-item.active {
+  padding-left: 8px;
+  background: var(--bg-hover);
+}
+
+#trails-panel .trail-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--row-color, var(--text));
+  transform: scaleY(0);
+  transition: transform 0.24s var(--trails-ease-out);
+}
+
+#trails-panel .trail-item:hover::before,
+#trails-panel .trail-item.highlighted::before,
+#trails-panel .trail-item.active::before {
+  transform: none;
+}
+
+#trails-panel .trail-select {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#trails-panel .trail-select:hover:not(:disabled) {
+  border-color: transparent;
+  background: none;
+}
+
+/* The frame is the trail's colour, as in the scene. */
+#trails-panel .trail-thumb {
+  position: static;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 2px solid var(--row-color, var(--text));
+  border-radius: 0;
+  background: var(--border);
+}
+
+#trails-panel .trail-thumb:hover {
+  border-color: var(--row-color, var(--text));
+  box-shadow: none;
+}
+
+#trails-panel .trail-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#trails-panel .trail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#trails-panel .trail-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#trails-panel .trail-count {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+#trails-panel .trail-delete {
+  position: static;
+  flex: none;
+  width: auto;
+  height: auto;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.18s var(--trails-ease-out), color 0.18s var(--trails-ease-out);
+}
+
+#trails-panel .trail-item:hover .trail-delete,
+#trails-panel .trail-delete:focus-visible {
+  opacity: 1;
+}
+
+#trails-panel .trail-delete:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+}
+
+/* ---------- Trail detail ---------- */
+#trail-detail-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The heading is only the trail's name now: the name is the rename
+   affordance, and the ink rule closes the block. */
+#trail-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--text);
+}
+
+#trail-detail-name {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  color: var(--text);
+  font-size: calc(var(--fs-title) * 0.85);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+#trail-detail-name[hidden] {
+  display: none;
+}
+
+/* The dotted rule says the name is editable; tapping it opens the field in its
+   place. */
+#trail-name-btn {
+  display: block;
+  width: 100%;
+  margin: 0;
+  /* The rule sits below the text's descenders, and `overflow: hidden` clips
+     there, so the padding is what keeps it on screen. */
+  padding: 0 0 3px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: text;
+  transition: color 0.18s var(--trails-ease-out);
+}
+
+#trail-name-btn:hover:not(:disabled) {
+  border-color: transparent;
+  background: none;
+  color: #a3a3a3;
+}
+
+/* Edit mode: the name and the description are one form in the head, closed by
+   the same ink rule that closes the name. */
+#trail-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+#trail-edit-form[hidden] {
+  display: none;
+}
+
+#trail-edit-form .field {
+  gap: 4px;
+}
+
+#trail-edit-form input,
+#trail-edit-form textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+/* Same size as the name it replaces, so the type does not jump when the form
+   opens. */
+#trail-edit-form input {
+  font-size: calc(var(--fs-title) * 0.85);
+}
+
+#trail-edit-form textarea {
+  min-height: 58px;
+  resize: vertical;
+}
+
+#trail-edit-form input:focus,
+#trail-edit-form textarea:focus {
+  border-color: var(--text);
+  outline: none;
+}
+
+#trail-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#trail-edit-actions button {
+  flex: 1;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 2px solid var(--text);
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+#trail-edit-actions button:hover:not(:disabled) {
+  border-color: #a3a3a3;
+  background: var(--bg-panel);
+  color: #a3a3a3;
+}
+
+/* Saving is the primary command, filled like the trail commands below. */
+#trail-edit-actions #trail-edit-save {
+  background: var(--text);
+  color: var(--bg-panel);
+}
+
+#trail-edit-actions #trail-edit-save:hover:not(:disabled) {
+  border-color: #a3a3a3;
+  background: #a3a3a3;
+  color: var(--bg-panel);
+}
+
+/* The sequence: one thumbnail per image, centred, with the trail's colour
+   running between them. It takes whatever the commands leave and scrolls
+   inside that, so growing a trail never reflows the column. */
+#trails-current {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 2px 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+#trails-current::-webkit-scrollbar {
+  display: none;
+}
+
+#trails-panel .trail-step {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 96px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+/* The connector: the trail's own colour, drawn through the gap between one
+   thumbnail and the one before it. */
+#trails-panel .trail-step:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: var(--row-color, var(--text));
+  pointer-events: none;
+}
+
+/* While a step is being carried its thumbnail rides the pointer (see
+   `.trail-drag-ghost`); what stays in the column is the empty slot it will
+   drop into, the same size so nothing reflows around it. */
+#trails-panel .trail-step.dragging {
+  z-index: 2;
+  outline: 1px dashed var(--row-color, var(--text));
+  outline-offset: 2px;
+  cursor: grabbing;
+}
+
+#trails-panel .trail-step.dragging > * {
+  visibility: hidden;
+}
+
+/* A carried step is out of the sequence, so the connector that tied it to its
+   neighbours goes with it: the slot's own line, the one reaching down into the
+   slot, and the one the floating copy would otherwise draw above itself. */
+#trails-panel .trail-step.dragging::before,
+#trails-panel .trail-step.dragging + .trail-step::before,
+#trails-panel .trail-step.trail-drag-ghost::before {
+  display: none;
+}
+
+/* The carried copy. It is a child of the panel, so it keeps the step's own
+   styling, but `fixed` lifts it out of the column's flow and clipping: it is
+   placed at the step's own rect and translated by the pointer's travel. */
+#trails-panel .trail-step.trail-drag-ghost {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  pointer-events: none;
+  cursor: grabbing;
+  opacity: 0.96;
+  box-shadow: 0 14px 28px rgb(0 0 0 / 0.22);
+  transform-origin: center;
+  will-change: transform;
+}
+
+/* A reorder closes the hand on press, before the five pixels that start the
+   drag, and keeps it closed for the whole gesture even when the pointer
+   wanders off the column. */
+#trails-panel.is-pressing,
+#trails-panel.is-pressing *,
+body.is-trail-dragging,
+body.is-trail-dragging * {
+  cursor: grabbing !important;
+}
+
+/* No text or image selection while a thumbnail is being carried. */
+body.is-trail-dragging {
+  user-select: none;
+}
+
+/* The order number sits on the thumbnail's bottom-left corner, and doubles as
+   the drag handle. */
+#trails-panel .trail-step-number {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  width: auto;
+  padding: 2px 4px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  cursor: grab;
+  touch-action: none;
+}
+
+#trails-panel .trail-current-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Square crops: a trail is read as a strip of equal tiles, not as a column
+     of mixed aspect ratios. */
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--border);
+  cursor: pointer;
+}
+
+/* An open trail can be reordered by dragging the picture itself. */
+#trails-panel.is-editing .trail-current-item {
+  cursor: grab;
+}
+
+#trails-panel.is-editing .trail-step.dragging .trail-current-item {
+  cursor: grabbing;
+}
+
+#trails-panel .trail-current-item:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--border);
+}
+
+#trails-panel .trail-current-item img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+  user-select: none;
+  transition: opacity 0.24s var(--trails-ease-out);
+}
+
+#trails-panel .trail-step:hover .trail-current-item img {
+  opacity: 0.8;
+}
+
+/* The image the camera is on: a frame in the trail's colour, like the ring in
+   the scene, with the number knocked out. */
+#trails-panel .trail-step.selected .trail-current-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--row-color, var(--text));
+  pointer-events: none;
+}
+
+#trails-panel .trail-step.selected .trail-step-number {
+  background: var(--text);
+  color: var(--bg-panel);
+}
+
+#trails-panel .trail-step-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.18s var(--trails-ease-out), background 0.18s var(--trails-ease-out),
+    color 0.18s var(--trails-ease-out);
+}
+
+#trails-panel .trail-step:hover .trail-step-remove,
+#trails-panel .trail-step-remove:focus-visible {
+  opacity: 1;
+}
+
+#trails-panel .trail-step-remove:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg-panel);
+}
+
+/* PICTURE COMMANDS — not part of the column: scene overlays anchored under the
+   selected picture (js/trails.js writes left/top every frame), so they read as
+   a command on that picture rather than on the trail list. Only one is shown at
+   a time, in the same slot and the same weight: white ground with an ink frame,
+   legible over a photo, over the plain page, and where the metadata card slides
+   under it. */
+#add-to-trail-btn,
+#new-trail-btn {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 25;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--text);
+  border-radius: 0;
+  max-width: min(320px, calc(100vw - 16px));
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 12px;
+  white-space: normal;
+  text-align: center;
+}
+
+/* Keep the active trail command above Spotlight so a search result can be added
+   without closing search. */
+#add-to-trail-btn {
+  z-index: 61;
+}
+
+#add-to-trail-btn:hover:not(:disabled),
+#new-trail-btn:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg-panel);
+}
+
+#add-to-trail-btn[hidden],
+#new-trail-btn[hidden] {
+  display: none;
+}
+
+/* It arrives with the metadata card, so it enters the way the card does rather
+   than snapping into the slot the moment a verdict is reached. */
+#add-to-trail-btn:not([hidden]),
+#new-trail-btn:not([hidden]) {
+  animation: picture-command-in 0.48s var(--trails-ease-out) both;
+}
+
+@keyframes picture-command-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Commands ---------- */
+#trail-confirm-message {
+  flex: none;
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#trail-confirm-message[hidden] {
+  display: none;
+}
+
+#trail-detail-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#trail-detail-actions button {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--text);
+  color: var(--bg-panel);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+#trail-detail-actions button:hover:not(:disabled) {
+  border-color: transparent;
+  background: #a3a3a3;
+  color: var(--bg-panel);
+}
+
+/* Backing out never destroys anything, so it stays a white button with an ink
+   frame: the same weight as the primary command, without the fill. */
+#trail-detail-actions #trail-cancel-btn,
+#trail-detail-actions #trail-confirm-no {
+  border: 2px solid var(--text);
+  background: var(--bg-panel);
+  color: var(--text);
+}
+
+#trail-detail-actions #trail-cancel-btn:hover:not(:disabled),
+#trail-detail-actions #trail-confirm-no:hover:not(:disabled) {
+  border-color: #a3a3a3;
+  background: var(--bg-panel);
+  color: #a3a3a3;
+}
+
+#trail-detail-actions [hidden] {
+  display: none !important;
+}
+
+#trail-detail-actions[hidden] {
+  display: none;
+}
+
+/* While the confirmation is up, the command it replaces steps aside. */
+#trails-panel[data-view="trail"] #trail-confirm-message:not([hidden]) ~ #trail-detail-actions
+  #trail-cancel-btn {
+  display: none;
+}
+
+@media (hover: none) {
+  #trails-panel .trail-step-remove,
+  #trails-panel .trail-delete {
+    opacity: 1;
+  }
+}
+
+/* ============================================================
+   METADATA CARD — the reveal transition
+   Placed beside the selected image by js/camera.js; only the entrance and the
+   exit animate here.
+   ============================================================ */
+#info-panel {
+  opacity: 0;
+  transform: translateX(12px);
+  pointer-events: none;
+  transition: opacity 0.48s var(--trails-ease-out), transform 0.48s var(--trails-ease-out);
+}
+
+#info-panel.is-visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+#info-panel.is-leaving {
+  opacity: 0;
+  transform: translateX(12px);
+  pointer-events: none;
+  transition-duration: 0.28s;
+}
+
+/* ---------- Narrow screens ---------- */
+/* Phones: the settings card owns the top edge and would otherwise sit on top
+   of this panel and swallow its clicks, so the column docks to the bottom. */
+@media (max-width: 640px) {
+  #trails-panel {
+    top: auto;
+    bottom: var(--trails-bottom);
+    right: var(--trails-inset);
+    width: min(var(--trails-panel-w), calc(100vw - var(--trails-inset) * 2));
+    /* The card's header still owns the top edge: 152px is that limit plus the
+       command bar the column now stops above. */
+    max-height: calc(100vh - 152px - var(--trails-bottom));
+  }
+
+  #trails-panel.is-open[data-view="list"] {
+    height: calc(100vh - 152px - var(--trails-bottom));
+  }
+
+  #trails-panel[data-view="trail"] {
+    height: auto;
+    max-height: calc(100vh - 152px - var(--trails-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #trails-panel,
+  #trails-panel[data-view="list"] #trails-list-view,
+  #trails-panel.is-open[data-view="list"] #trails-list-view,
+  #trails-collapse-btn,
+  #info-panel,
+  #info-panel.is-leaving {
+    transition: none;
+  }
+
+  #add-to-trail-btn:not([hidden]),
+  #new-trail-btn:not([hidden]) {
+    animation: none;
+  }
+}
